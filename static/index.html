@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SynapseAI — An intelligent AI command center orchestrating multiple MCP microservices through a LangGraph agent.">
+  <title>SynapseAI — AI Command Center</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+</head>
+<body>
+
+<div class="app-layout">
+
+  <!-- ═══ Top Bar ═══ -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo">S</div>
+      <div>
+        <div class="topbar-title">SynapseAI</div>
+        <div class="topbar-subtitle">AI Command Center</div>
+      </div>
+    </div>
+    <div class="topbar-status">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Connecting…</span>
+      <span class="thread-badge" id="threadBadge"></span>
+    </div>
+  </header>
+
+  <!-- ═══ Left Sidebar ═══ -->
+  <aside class="sidebar">
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Connected Services</div>
+      <div class="service-card" data-service="notes" onclick="insertPrompt('Search my notes for anything about MCP')">
+        <div class="service-icon notes">📝</div>
+        <div class="service-info">
+          <div class="service-name">Notes</div>
+          <div class="service-desc">Create, search, tag & manage</div>
+        </div>
+        <div class="service-status-indicator"></div>
+      </div>
+      <div class="service-card" data-service="tasks" onclick="insertPrompt('Show me all my pending tasks')">
+        <div class="service-icon tasks">✅</div>
+        <div class="service-info">
+          <div class="service-name">Tasks</div>
+          <div class="service-desc">Priority tracking & due dates</div>
+        </div>
+        <div class="service-status-indicator"></div>
+      </div>
+      <div class="service-card" data-service="shop" onclick="insertPrompt('What laptops do you have under $1000?')">
+        <div class="service-icon shop">🛒</div>
+        <div class="service-info">
+          <div class="service-name">Shop</div>
+          <div class="service-desc">Catalog, discounts & shipping</div>
+        </div>
+        <div class="service-status-indicator"></div>
+      </div>
+      <div class="service-card" data-service="weather" onclick="insertPrompt('Compare the weather in Toronto vs Halifax')">
+        <div class="service-icon weather">🌤️</div>
+        <div class="service-info">
+          <div class="service-name">Weather</div>
+          <div class="service-desc">City lookups & recommendations</div>
+        </div>
+        <div class="service-status-indicator"></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Try These Prompts</div>
+      <button class="prompt-chip" onclick="insertPrompt('Find laptops, apply 15% discount, and save the best deal as a note')">
+        🔗 Multi-service chain: Find laptops, apply discount, save as note
+      </button>
+      <button class="prompt-chip" onclick="insertPrompt('Create a task to review MCP documentation with high priority')">
+        ✅ Create a high-priority task
+      </button>
+      <button class="prompt-chip" onclick="insertPrompt('Which city should I visit if I want warm and sunny weather?')">
+        🌤️ Get a weather recommendation
+      </button>
+      <button class="prompt-chip" onclick="insertPrompt('Check inventory for LAPTOP-001 across all store locations')">
+        📦 Check multi-store inventory
+      </button>
+    </div>
+
+    <button class="new-session-btn" onclick="newSession()">
+      ✨ New Session
+    </button>
+
+  </aside>
+
+  <!-- ═══ Main Chat Area ═══ -->
+  <main class="chat-area">
+
+    <div class="messages" id="messages">
+      <div class="welcome-hero" id="welcomeHero">
+        <div class="welcome-icon">🧠</div>
+        <h2>Welcome to SynapseAI</h2>
+        <p>
+          Your intelligent assistant connected to <strong>4 MCP services</strong>.
+          Ask me to manage notes, track tasks, browse products, or check the weather
+          — or chain them all together in a single request.
+        </p>
+      </div>
+    </div>
+
+    <div class="chat-input-area">
+      <div class="chat-input-wrapper">
+        <textarea
+          id="messageInput"
+          placeholder="Ask SynapseAI anything…"
+          rows="1"
+          autofocus
+        ></textarea>
+        <button id="sendBtn" onclick="sendMessage()" title="Send message">
+          ↑
+        </button>
+      </div>
+      <div class="chat-hint">
+        Press <kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for new line
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ═══ Right Panel ═══ -->
+  <aside class="right-panel">
+
+    <div class="panel-header">
+      <div class="panel-title"><span class="icon">⚡</span> Live Dashboard</div>
+    </div>
+
+    <!-- Architecture flow -->
+    <div class="arch-card">
+      <div class="arch-card-title">Agent Pipeline</div>
+      <div class="arch-flow">
+        <div class="arch-node user-node" id="archUser">👤 User Input</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-node agent-node" id="archAgent">🧠 LangGraph Agent</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-node tool-node" id="archTools">🔧 MCP Tool Calls</div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-node response-node" id="archResponse">💬 Response</div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="statMessages">0</div>
+        <div class="stat-label">Messages</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statTools">0</div>
+        <div class="stat-label">Tool Calls</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statServices">4</div>
+        <div class="stat-label">Services</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statUptime">0s</div>
+        <div class="stat-label">Session</div>
+      </div>
+    </div>
+
+    <!-- Tool activity feed -->
+    <div class="panel-header">
+      <div class="panel-title"><span class="icon">📡</span> Tool Activity</div>
+    </div>
+    <div class="tool-feed" id="toolFeed">
+      <div class="tool-entry">
+        <div class="tool-dot system"></div>
+        <div class="tool-body">
+          <div class="tool-name">System</div>
+          <div class="tool-detail">Waiting for first interaction…</div>
+        </div>
+        <div class="tool-time">now</div>
+      </div>
+    </div>
+
+  </aside>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     JavaScript — Chat logic, stats, and interaction
+     ═══════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+  'use strict';
+
+  // ── State ──────────────────────────────────────────────
+  let threadId = crypto.randomUUID();
+  let messageCount = 0;
+  let toolCallCount = 0;
+  let sessionStart = Date.now();
+  let isWaiting = false;
+
+  const messagesEl  = document.getElementById('messages');
+  const inputEl     = document.getElementById('messageInput');
+  const sendBtn     = document.getElementById('sendBtn');
+  const threadBadge = document.getElementById('threadBadge');
+  const statusDot   = document.getElementById('statusDot');
+  const statusText  = document.getElementById('statusText');
+
+  threadBadge.textContent = threadId.slice(0, 8);
+
+  // ── Health check ───────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const res = await fetch('/health');
+      const data = await res.json();
+      if (data.agent_ready) {
+        statusDot.classList.remove('offline');
+        statusText.textContent = 'All systems online';
+      } else {
+        statusDot.classList.add('offline');
+        statusText.textContent = 'Agent loading…';
+        setTimeout(checkHealth, 2000);
+      }
+    } catch {
+      statusDot.classList.add('offline');
+      statusText.textContent = 'Server offline';
+      setTimeout(checkHealth, 5000);
+    }
+  }
+  checkHealth();
+
+  // ── Uptime timer ───────────────────────────────────────
+  function updateUptime() {
+    const elapsed = Math.floor((Date.now() - sessionStart) / 1000);
+    const min = Math.floor(elapsed / 60);
+    const sec = elapsed % 60;
+    document.getElementById('statUptime').textContent =
+      min > 0 ? `${min}m ${sec}s` : `${sec}s`;
+  }
+  setInterval(updateUptime, 1000);
+
+  // ── Auto-resize textarea ──────────────────────────────
+  inputEl.addEventListener('input', () => {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+  });
+
+  // ── Keyboard shortcuts ────────────────────────────────
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  // ── Insert prompt from sidebar ────────────────────────
+  window.insertPrompt = function (text) {
+    inputEl.value = text;
+    inputEl.focus();
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+  };
+
+  // ── New session ───────────────────────────────────────
+  window.newSession = function () {
+    threadId = crypto.randomUUID();
+    threadBadge.textContent = threadId.slice(0, 8);
+    messagesEl.innerHTML = '';
+    messageCount = 0;
+    toolCallCount = 0;
+    sessionStart = Date.now();
+    updateStats();
+
+    // Re-add welcome hero
+    const hero = document.createElement('div');
+    hero.className = 'welcome-hero';
+    hero.id = 'welcomeHero';
+    hero.innerHTML = `
+      <div class="welcome-icon">🧠</div>
+      <h2>Welcome to SynapseAI</h2>
+      <p>
+        Your intelligent assistant connected to <strong>4 MCP services</strong>.
+        Ask me to manage notes, track tasks, browse products, or check the weather
+        — or chain them all together in a single request.
+      </p>
+    `;
+    messagesEl.appendChild(hero);
+
+    // Reset tool feed
+    document.getElementById('toolFeed').innerHTML = `
+      <div class="tool-entry">
+        <div class="tool-dot system"></div>
+        <div class="tool-body">
+          <div class="tool-name">System</div>
+          <div class="tool-detail">New session started</div>
+        </div>
+        <div class="tool-time">now</div>
+      </div>
+    `;
+
+    addToolEntry('system', 'Session Reset', 'New conversation thread created');
+  };
+
+  // ── Send message ──────────────────────────────────────
+  window.sendMessage = async function () {
+    const text = inputEl.value.trim();
+    if (!text || isWaiting) return;
+
+    // Remove welcome hero on first message
+    const hero = document.getElementById('welcomeHero');
+    if (hero) hero.remove();
+
+    // User message bubble
+    appendMessage('user', text);
+    inputEl.value = '';
+    inputEl.style.height = 'auto';
+    messageCount++;
+    updateStats();
+
+    // Animate pipeline
+    animatePipeline('user');
+
+    // Show typing indicator
+    isWaiting = true;
+    sendBtn.disabled = true;
+    const typingEl = showTyping();
+
+    try {
+      animatePipeline('agent');
+
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, thread_id: threadId }),
+      });
+
+      const data = await res.json();
+
+      // Remove typing indicator
+      typingEl.remove();
+
+      if (data.error) {
+        appendMessage('assistant', `⚠️ Error: ${data.error}`);
+      } else {
+        animatePipeline('tools');
+
+        // Detect tool calls in the response (heuristic)
+        const toolHints = detectToolUsage(text, data.response);
+        toolCallCount += toolHints.length || 1;
+        toolHints.forEach(t => addToolEntry(t.service, t.tool, t.detail));
+
+        setTimeout(() => {
+          animatePipeline('response');
+          appendMessage('assistant', data.response);
+          messageCount++;
+          updateStats();
+        }, 200);
+      }
+    } catch (err) {
+      typingEl.remove();
+      appendMessage('assistant', `⚠️ Could not reach the server. Is it running?`);
+    } finally {
+      isWaiting = false;
+      sendBtn.disabled = false;
+      inputEl.focus();
+    }
+  };
+
+  // ── Append a message bubble ───────────────────────────
+  function appendMessage(role, text) {
+    const msg = document.createElement('div');
+    msg.className = `message ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'message-avatar';
+    avatar.textContent = role === 'user' ? '👤' : '🧠';
+
+    const content = document.createElement('div');
+    content.className = 'message-content';
+    content.innerHTML = formatMarkdown(text);
+
+    msg.appendChild(avatar);
+    msg.appendChild(content);
+    messagesEl.appendChild(msg);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  // ── Show typing indicator ─────────────────────────────
+  function showTyping() {
+    const el = document.createElement('div');
+    el.className = 'typing-indicator';
+    el.innerHTML = `
+      <div class="message-avatar">🧠</div>
+      <div class="typing-dots">
+        <span></span><span></span><span></span>
+      </div>
+    `;
+    messagesEl.appendChild(el);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return el;
+  }
+
+  // ── Basic markdown formatter ──────────────────────────
+  function formatMarkdown(text) {
+    if (!text) return '';
+    let html = text
+      // Escape HTML
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      // Code blocks
+      .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+      // Inline code
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      // Bold
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      // Italic
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      // Line breaks into paragraphs
+      .replace(/\n{2,}/g, '</p><p>')
+      .replace(/\n/g, '<br>');
+
+    return `<p>${html}</p>`;
+  }
+
+  // ── Update stat counters ──────────────────────────────
+  function updateStats() {
+    document.getElementById('statMessages').textContent = messageCount;
+    document.getElementById('statTools').textContent = toolCallCount;
+  }
+
+  // ── Animate the architecture pipeline ─────────────────
+  function animatePipeline(step) {
+    const nodes = ['archUser', 'archAgent', 'archTools', 'archResponse'];
+    const mapping = { user: 0, agent: 1, tools: 2, response: 3 };
+    nodes.forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (i === mapping[step]) {
+        el.classList.add('active');
+      } else {
+        el.classList.remove('active');
+      }
+    });
+  }
+
+  // ── Detect which services were likely used ────────────
+  function detectToolUsage(query, response) {
+    const hints = [];
+    const q = (query + ' ' + response).toLowerCase();
+
+    if (q.includes('note') || q.includes('📝'))
+      hints.push({ service: 'notes', tool: 'Notes MCP', detail: 'Note operation executed' });
+    if (q.includes('task') || q.includes('priority') || q.includes('⬜') || q.includes('✅'))
+      hints.push({ service: 'tasks', tool: 'Tasks MCP', detail: 'Task operation executed' });
+    if (q.includes('product') || q.includes('laptop') || q.includes('price') || q.includes('discount') || q.includes('shipping') || q.includes('inventory') || q.includes('📦') || q.includes('💰'))
+      hints.push({ service: 'shop', tool: 'Shop MCP', detail: 'Product query executed' });
+    if (q.includes('weather') || q.includes('temperature') || q.includes('sunny') || q.includes('forecast') || q.includes('city') || q.includes('🌤'))
+      hints.push({ service: 'weather', tool: 'Weather MCP', detail: 'Weather lookup executed' });
+
+    if (hints.length === 0)
+      hints.push({ service: 'system', tool: 'Agent', detail: 'Direct response (no tool call)' });
+
+    return hints;
+  }
+
+  // ── Add entry to the tool activity feed ───────────────
+  function addToolEntry(service, name, detail) {
+    const feed = document.getElementById('toolFeed');
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const entry = document.createElement('div');
+    entry.className = 'tool-entry';
+    entry.innerHTML = `
+      <div class="tool-dot ${service}"></div>
+      <div class="tool-body">
+        <div class="tool-name">${name}</div>
+        <div class="tool-detail">${detail}</div>
+      </div>
+      <div class="tool-time">${timeStr}</div>
+    `;
+
+    // Insert at the top
+    feed.insertBefore(entry, feed.firstChild);
+
+    // Keep feed manageable
+    while (feed.children.length > 20) {
+      feed.removeChild(feed.lastChild);
+    }
+  }
+
+})();
+</script>
+
+</body>
+</html>
